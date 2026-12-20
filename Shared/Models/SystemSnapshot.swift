@@ -1,7 +1,6 @@
 import Foundation
 
-// 接口契约：App、小组件、测试都依赖这里的类型。
-// 改动字段前先看 docs/DESIGN.md 的「分工与边界」。
+// 接口契约：App、小组件、测试都依赖这里的类型，改字段会牵动三处。
 
 /// 某一时刻整机状态的快照。纯数据，不含任何系统调用。
 struct SystemSnapshot: Sendable, Equatable {

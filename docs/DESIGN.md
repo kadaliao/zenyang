@@ -51,12 +51,11 @@
 │ 64%  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░       │
 │ 存储                    剩 68.4 GB   │
 │ 73%  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░       │
-│ 温度                                 │
-│ 正常                                 │
-│ 已开机                               │
-│ 3 天 4 小时                           │
+│ 温度               已开机            │ 这两项没有比例，并排放一行，
+│ 正常               3 天 4 小时        │ 好让一屏装下全部读数
 │                                      │
 │ 网络                                 │ 往下是明细，键值对
+│ IPv4            192.168.1.23         │
 │ IPv6            240e:3b7:…::1f       │
 │ VPN             没开                 │
 │ 低数据模式       没开                 │
@@ -65,7 +64,12 @@
 │ 开机以来蜂窝     ↓ 1.92 GB ↑ 264 MB  │
 │ 设备                                 │
 │ 型号            iPhone 16 Pro        │
+│ 型号标识         iPhone17,1           │
 │ 系统            iOS 27.2             │
+│ 处理器核心       6 个                 │
+│ 内存总量         8 GB                 │
+│ 存储总量         256 GB               │
+│ 开机于          12月18日 上午8:20      │
 └──────────────────────────────────────┘
 ```
 
@@ -94,7 +98,7 @@
 
 1. **先回答，再给数据。** 结论句在最上面，用最大的中文字号。
 2. **网速是唯一的主角。** 只有对开曲线和下行数字可以抢眼，其余一律克制。
-3. **没事不上色。** 正常的读数只用墨色。琥珀、朱砂只在 `Verdict.level(for:)` 返回 attention / warning 的那一行出现（数字、比例条、状态词一起变色）。青和紫只属于下行和上行，别处不用。结论句本身永远是墨色，不要把其中某个词单独染色或加粗。
+3. **没事不上色。** 正常的读数只用墨色。琥珀、朱砂只在 `Verdict.level(for:)` 返回 attention / warning 的那一行出现（数字、比例条、状态词一起变色）。青和紫只属于下行和上行：用在箭头和曲线上，网速的数字本身仍是墨色，靠字号抢眼。结论句本身永远是墨色，不要把其中某个词单独染色或加粗。
 4. **行，不是卡片。** 不要圆角卡片网格，不要阴影，不要渐变装饰。分组靠留白和细线（`Palette.hairline`）。
 5. **数字用压缩体。** 读数一律用 `Typeface.numeral(_:)`（压缩宽度的 SF、等宽数字），单位用小号苹方跟在后面。中文一律系统字体（苹方），靠字号和字重拉开层次。
 6. **只有数据在动。** 没有入场动画。曲线随数据平移，数字用 `.contentTransition(.numericText())`。打开了「减弱动态效果」时曲线直接跳到新位置。
@@ -126,7 +130,10 @@ iOS 的小组件不能每秒刷新，系统大约十几分钟才给一次机会�
 └──────────────────┘
 ```
 
-- 时间线：每次只给一条记录，策略 `.after(现在 + 15 分钟)`。
+- 时间线：每次只给一条记录，策略 `.after(现在 + 15 分钟)`。App 退到后台时会让所有小组件重测一次。
+- 测量时间固定写成 24 小时制的「14:32」，小组件太窄，放不下「下午」这样的前缀。
+- 小号里单位和数字在同一行（省纵向空间）。中号的结论词旁边带一条最要紧的说法，不然「不太好」却看不出哪里不好。
+- 刷新按钮只重测它所在的那一个小组件。
 - 视觉规则和主界面一致（同一套 `Palette`、`Typeface`，没事不上色）。背景用 `.containerBackground(Palette.paper, for: .widget)`。锁屏和着色模式下颜色会被系统抹平，要保证只靠明暗也读得清（检查 `widgetRenderingMode`）。
 - 占位和预览数据用 `SystemSnapshot.preview`。
 - 点小组件空白处打开 App。
@@ -147,7 +154,8 @@ iOS 的小组件不能每秒刷新，系统大约十几分钟才给一次机会�
 
 - 结论词：全部正常「挺好」；最高到 attention「还行」；有 warning「不太好」。
 - remarks 按级别从高到低排；同级按 network、battery、thermal、storage 的顺序。
-- 电量读不到（nil）时不产生说法。低数据模式、低电量模式、VPN 都不算问题。
+- 电量读不到（nil）时不产生说法；存储总量读不到（0）时也不产生说法。低数据模式、低电量模式、VPN 都不算问题。
+- 电量阈值按界面上显示的整数百分比判断（和 `Format.percent` 同样的四舍五入），免得提醒「低于 20%」、句子里却写着「只剩 20%」。
 - 内存和处理器第一版不设规则（iOS 的内存常年接近用满，属于正常）；`Remark.Subject` 里留着这两项备用。
 
 ## 6. 采样
@@ -156,14 +164,14 @@ iOS 的小组件不能每秒刷新，系统大约十几分钟才给一次机会�
 
 | 指标 | 做法 | 注意 |
 | --- | --- | --- |
-| 流量计数 | `getifaddrs`，取 `AF_LINK` 项的 `if_data`（`ifi_ibytes` / `ifi_obytes`） | 这是 32 位计数器，每 4 GB 回绕一次。算差值时要处理回绕；差值离谱（比如接口重置）时按 0 处理，绝不能出现负数或天文数字的网速。想让「开机以来」更准，可以尝试 `sysctl` 的 `NET_RT_IFLIST2`（64 位的 `if_data64`），拿不到就退回 `getifaddrs`，不能崩 |
+| 流量计数 | 首选 `sysctl` 的 `net.link.generic.ifdata.<编号>.general`（`ifmibdata` 里的 64 位 `if_data64`）；拿不到就逐个接口退回 `getifaddrs` 的 32 位 `if_data` | 32 位计数器每 4 GB 回绕一次，算差值时要处理回绕；差值离谱（接口重置、新出现的接口、两种读法互相切换）时按 0 处理，绝不能出现负数或天文数字的网速。没用 `NET_RT_IFLIST2`：实测它给普通进程的字节数被截成了低 32 位。iOS SDK 没有 `net/if_mib.h`，结构偏移是照 xnu 手写的，读出来会核对接口名 |
 | 接口归类 | `en0` 算 Wi-Fi，`pdp_ip*` 算蜂窝，其余（`lo0`、`utun*`、`ipsec*`、`awdl*`、`llw*`、`bridge*`、`ap*` 等）忽略 | VPN 的流量已经计在物理接口上，再算 `utun` 会重复。模拟器里看到的是 Mac 的网卡，用 `#if targetEnvironment(simulator)` 把所有 `en*` 都算进 Wi-Fi，这样模拟器上也有读数 |
 | 网速 | 两次采样的字节差 ÷ 间隔；间隔用单调时钟 | 间隔过短（< 50 毫秒）时沿用上一次的速率 |
 | 连接类型 | `NWPathMonitor`，回调里把最新的 path 存进锁 | 刚创建时回调还没来：先按「哪个接口有 IP」推断，别直接报无网络 |
 | 蜂窝制式 | `CTTelephonyNetworkInfo().serviceCurrentRadioAccessTechnology` | NR / NRNSA → 5G，LTE → 4G，WCDMA / HSDPA / HSUPA / eHRPD / EVDO → 3G，GPRS / Edge / CDMA1x → 2G |
 | 本机地址 | `getifaddrs` 的 `AF_INET` / `AF_INET6`，取当前出口接口 | IPv6 跳过 `fe80` 链路本地地址 |
 | VPN | `CFNetworkCopySystemProxySettings()` 的 `__SCOPED__` 里有没有 `tap` / `tun` / `ppp` / `ipsec` / `utun` 开头的键 | |
-| 电量 | `UIDevice` 的 `batteryLevel` / `batteryState` | `UIDevice` 是主线程隔离的，而 `sample()` 不是：创建采样器时读一次（当时在主线程就同步读，否则派到主线程），之后靠电量通知更新锁里的缓存。模拟器返回 -1，对应 `level = nil` |
+| 电量 | `UIDevice` 的 `batteryLevel` / `batteryState` | `UIDevice` 是主线程隔离的，而 `sample()` 不是：每次采样都刷新一次缓存（当时在主线程就同步读，否则派到主线程去读，这一次先用缓存值）。没用电量变化通知，省掉注册和注销。模拟器返回 -1，对应 `level = nil` |
 | 低电量模式 | `ProcessInfo.isLowPowerModeEnabled` | |
 | 处理器 | `host_processor_info(PROCESSOR_CPU_LOAD_INFO)`，按核心取 tick，两次采样求差 | 用完 `vm_deallocate`。调用失败时 `usage = nil`、`perCoreUsage = []` |
 | 内存 | `host_statistics64(HOST_VM_INFO64)`：active、wire、compressor 页数 × 页大小；总量用 `ProcessInfo.physicalMemory` | |
@@ -204,16 +212,15 @@ xcodebuild -project Zenyang.xcodeproj -scheme ZenyangWidget -destination 'platfo
 xcodebuild -project Zenyang.xcodeproj -scheme ZenyangTests -destination 'platform=iOS Simulator,name=zenyang' -derivedDataPath .build/dd-<名字> test
 ```
 
-## 8. 分工与边界
+## 8. 还没在真机上验证的事
 
-三块工作同时进行，各管各的目录：
+到目前为止只在 iOS 27.2 模拟器上跑过。模拟器读到的是 Mac 的网卡、处理器、内存和磁盘，所以下面这些在真机上可能不一样。代码对每一项都做了降级处理（读不到就显示「—」或退回另一种读法），不会崩，但读数对不对要上真机看：
 
-| 谁 | 管的目录和文件 | 交付 |
-| --- | --- | --- |
-| 采样 | `Shared/Sampling/LiveSystemSampler.swift`、`Shared/Sampling/HealthAssessor.swift`、`Shared/Sampling/` 下新增的文件、`Tests/` 下新增的文件 | 第 5、6 节 |
-| 主程序 | `App/`（`App/Assets.xcassets/AppIcon.appiconset/` 除外） | 第 2、3 节 |
-| 小组件 | `Widget/`、`scripts/`、`App/Assets.xcassets/AppIcon.appiconset/` | 第 4 节，外加应用图标 |
-
-契约文件所有人都只读：`Shared/Models/`、`Shared/Format/`、`Shared/Theme/`、`Shared/Sampling/SystemSampling.swift`、`Shared/Sampling/PreviewSampler.swift`、`Tests/FormatTests.swift`、`project.yml`、`Config/`。需要额外的辅助方法就在自己的目录里写 extension。真的非改契约不可（比如发现字段设计有错），不要动手，在汇报里写清楚要改什么、为什么。
-
-别人的目录正在施工，编译时可能撞上别人写到一半的代码。报错如果全在不归你管的目录里，等一两分钟再编，不要替别人改。
+- **64 位流量计数器**（`sysctl ifmibdata`）：真机沙盒可能拒绝。被拒绝时网速照常，只是「开机以来」的流量会在 4 GB 处回绕。
+- **接口名**：`en0` 是 Wi-Fi、`pdp_ip*` 是蜂窝，这是惯例。接 USB 有线网卡时流量不计入，网速会显示 0。
+- **蜂窝制式**（5G / 4G）：模拟器走不到这个分支，只有映射函数的单元测试。
+- **VPN 判断**：Wi-Fi 通话、iCloud 专用代理可能造成误报。
+- **电量**：模拟器上永远读不到。小组件进程里能否读到、刚开启监控后的第一次读数是否有效，都没验证。
+- **处理器、内存、开机时间**：模拟器上读到的是 Mac 的数据。
+- **曲线的耗电**：前台时以每秒 30 帧重绘，没有实测过耗电。
+- **旁白（VoiceOver）和「减弱动态效果」**：只写了代码，没有实际打开听过、看过。

@@ -1,14 +1,37 @@
 import SwiftUI
+import WidgetKit
 
-// 骨架阶段的占位入口，界面见 docs/DESIGN.md「主界面」。
 @main
 struct ZenyangApp: App {
+    @State private var monitor: SystemMonitor
+    @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        #if DEBUG
+        if let scenario = DebugScenario.current {
+            let verdict = scenario.verdict
+            _monitor = State(initialValue: SystemMonitor(sampler: scenario.sampler, assess: { _ in verdict }))
+            return
+        }
+        #endif
+        _monitor = State(initialValue: SystemMonitor())
+    }
+
     var body: some Scene {
         WindowGroup {
-            Text(HealthAssessor.assess(LiveSystemSampler().sample()).sentence)
-                .foregroundStyle(Palette.ink)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.paper)
+            MainView(monitor: monitor)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            switch phase {
+            case .active:
+                monitor.start()
+            case .background:
+                monitor.stop()
+                // 小组件平时十几分钟才刷新一次，用户刚看过 App，趁机让它跟上。
+                WidgetCenter.shared.reloadAllTimelines()
+            default:
+                break
+            }
         }
     }
 }

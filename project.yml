@@ -100,7 +100,7 @@ schemes:
     build:
       targets:
         ZenyangWidget: all
-  # 只编译 Shared + Tests，不受主程序和小组件施工的影响。
+  # 只编译 Shared + Tests，比编译整个主程序快。
   ZenyangTests:
     build:
       targets:
