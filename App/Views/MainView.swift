@@ -5,6 +5,7 @@ struct MainView: View {
     var monitor: SystemMonitor
 
     @State private var showsAbout = false
+    @State private var showsPlan = false
     @ScaledMetric(relativeTo: .largeTitle) private var verdictSize: CGFloat = 32
     @ScaledMetric(relativeTo: .title) private var chartHeight: CGFloat = 156
 
@@ -38,21 +39,31 @@ struct MainView: View {
                     .frame(height: min(chartHeight, 220))
                     .padding(.top, 10)
 
-                ConnectionLine(network: snapshot.network, tint: Palette.tint(for: verdict.level(for: .network)))
+                ConnectionLine(
+                    network: snapshot.network,
+                    cardName: snapshot.network.dataCardName(names: monitor.planSettings.simNames),
+                    tint: Palette.tint(for: verdict.level(for: .network))
+                )
                     .padding(.horizontal, margin)
                     .padding(.top, 12)
 
                 hairline
                     .padding(.top, 14)
 
-                ReadingList(snapshot: snapshot, verdict: verdict, hasBaseline: monitor.hasBaseline)
+                ReadingList(
+                    snapshot: snapshot, verdict: verdict, hasBaseline: monitor.hasBaseline,
+                    plan: monitor.planUsage, openPlan: { showsPlan = true }
+                )
                     .padding(.horizontal, margin)
                     .padding(.top, 14)
 
                 hairline
                     .padding(.top, 24)
 
-                DetailSection(snapshot: snapshot, sessionTraffic: monitor.sessionTraffic)
+                DetailSection(
+                    snapshot: snapshot, sessionTraffic: monitor.sessionTraffic,
+                    simNames: monitor.planSettings.simNames
+                )
                     .padding(.horizontal, margin)
                     .padding(.top, 24)
                     .padding(.bottom, 40)
@@ -66,12 +77,32 @@ struct MainView: View {
         .sheet(isPresented: $showsAbout) {
             AboutSheet()
         }
+        .sheet(isPresented: $showsPlan) {
+            PlanSheet(monitor: monitor)
+        }
+        // 控制中心的「本期流量」控件点开 App 时，直接到套餐页。
+        // 请求可能比界面先到（冷启动），也可能后到（App 已经开着），所以出现时取一次、收到通知再取一次。
+        .onAppear(perform: openRequestedPage)
+        .onReceive(NotificationCenter.default.publisher(for: PageRequest.didChange)) { _ in
+            openRequestedPage()
+        }
         #if DEBUG
-        // 调试时用启动参数 `-showAbout YES` 一打开就弹出说明页，方便截图。
+        // 调试时用启动参数 `-showAbout YES`、`-showPlan YES` 一打开就弹出说明页、套餐页，方便截图。
         .onAppear {
             if UserDefaults.standard.bool(forKey: "showAbout") { showsAbout = true }
+            if UserDefaults.standard.bool(forKey: "showPlan") { showsPlan = true }
         }
         #endif
+    }
+
+    private func openRequestedPage() {
+        switch PageRequest.take() {
+        case .dataPlan:
+            showsAbout = false
+            showsPlan = true
+        case nil:
+            break
+        }
     }
 
     private var header: some View {

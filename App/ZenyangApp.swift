@@ -10,7 +10,11 @@ struct ZenyangApp: App {
         #if DEBUG
         if let scenario = DebugScenario.current {
             let verdict = scenario.verdict
-            _monitor = State(initialValue: SystemMonitor(sampler: scenario.sampler, assess: { _ in verdict }))
+            _monitor = State(initialValue: SystemMonitor(
+                sampler: scenario.sampler,
+                planSource: scenario.planSource,
+                assess: { _, _ in verdict }
+            ))
             return
         }
         #endif
@@ -27,8 +31,12 @@ struct ZenyangApp: App {
                 monitor.start()
             case .background:
                 monitor.stop()
+                // 先记一笔账，再让小组件重测：它们读的是同一本账。
                 // 小组件平时十几分钟才刷新一次，用户刚看过 App，趁机让它跟上。
-                WidgetCenter.shared.reloadAllTimelines()
+                Task {
+                    await monitor.refreshPlan()
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
             default:
                 break
             }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import WidgetKit
 
 /// 主界面的数据源：前台时每秒采一次样，攒下最近一分钟的网速。
 @MainActor
@@ -18,22 +19,41 @@ final class SystemMonitor {
     private(set) var sessionTraffic: ByteCounts = .zero
     /// 已经采过不止一次：此时 CPU 占用仍是 nil，说明真的读不到，而不是还没算出来。
     private(set) var hasBaseline = false
+    /// 本期套餐用量。没设置套餐时为 nil。
+    private(set) var planUsage: PlanUsage?
+    /// 套餐设置，套餐页和卡的名字用。
+    private(set) var planSettings: PlanSettings
+
+    /// 套餐用量多久记一次账。要读写文件，不必跟着每秒的采样走。
+    static let planRefreshInterval: Duration = .seconds(5)
 
     @ObservationIgnored private let sampler: any SystemSampling
-    @ObservationIgnored private let assess: @Sendable (SystemSnapshot) -> Verdict
+    @ObservationIgnored private let planSource: any PlanSource
+    @ObservationIgnored private let assess: @Sendable (SystemSnapshot, PlanUsage?) -> Verdict
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var planTask: Task<Void, Never>?
+    /// 每改一次设置加一。定时记账的结果回来时如果代数变了，说明期间改过设置，那份结果作废，
+    /// 免得旧的用量盖掉刚改完的。
+    @ObservationIgnored private var planGeneration = 0
     /// 从后台回来时，上一次采样已经是很久以前，第一次的差值是整段后台时间的平均，不能画进曲线。
     @ObservationIgnored private var needsPriming = false
 
     init(
         sampler: any SystemSampling = LiveSystemSampler(),
-        assess: @escaping @Sendable (SystemSnapshot) -> Verdict = HealthAssessor.assess
+        planSource: any PlanSource = PlanTracker.shared,
+        assess: @escaping @Sendable (SystemSnapshot, PlanUsage?) -> Verdict = HealthAssessor.assess(_:plan:)
     ) {
         self.sampler = sampler
+        self.planSource = planSource
         self.assess = assess
+        // 打开时先按账本现有的内容算一次（只读两个小文件），免得「流量」一行先闪一下「设置套餐」。
+        // 真正记账（读计数器、写文件）放到 start() 之后的后台任务里。
+        let usage = planSource.currentUsage()
+        planUsage = usage
+        planSettings = planSource.settings
         let first = sampler.sample()
         snapshot = first
-        verdict = assess(first)
+        verdict = assess(first, usage)
     }
 
     func start() {
@@ -43,12 +63,54 @@ final class SystemMonitor {
         task = Task { [weak self] in
             await self?.run(priming: priming)
         }
+        planTask = Task { [weak self] in
+            await self?.runPlan()
+        }
     }
 
     func stop() {
         task?.cancel()
         task = nil
+        planTask?.cancel()
+        planTask = nil
         needsPriming = true
+    }
+
+    /// 记一笔账，更新用量和结论。退到后台前也调一次，让小组件读到最新的账。
+    func refreshPlan() async {
+        let generation = planGeneration
+        let source = planSource
+        let result = await Task.detached(priority: .utility) { (source.refresh(), source.settings) }.value
+        guard generation == planGeneration else { return }
+        applyPlan(usage: result.0, settings: result.1)
+    }
+
+    /// 改套餐设置：改完马上重算一次，再让小组件和控制中心的控件跟上。
+    func changePlan(_ change: @escaping @Sendable (any PlanSource) -> Void) async {
+        planGeneration += 1
+        let source = planSource
+        let result = await Task.detached(priority: .userInitiated) {
+            change(source)
+            return (source.refresh(), source.settings)
+        }.value
+        applyPlan(usage: result.0, settings: result.1)
+        WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 18.0, *) {
+            ControlCenter.shared.reloadAllControls()
+        }
+    }
+
+    private func applyPlan(usage: PlanUsage?, settings: PlanSettings) {
+        if planUsage != usage { planUsage = usage }
+        if planSettings != settings { planSettings = settings }
+        verdict = assess(snapshot, usage)
+    }
+
+    private func runPlan() async {
+        while !Task.isCancelled {
+            await refreshPlan()
+            do { try await Task.sleep(for: Self.planRefreshInterval) } catch { return }
+        }
     }
 
     private func run(priming: Bool) async {
@@ -84,7 +146,7 @@ final class SystemMonitor {
 
     private func ingest(_ new: SystemSnapshot) {
         snapshot = new
-        verdict = assess(new)
+        verdict = assess(new, planUsage)
         hasBaseline = true
         if let delta = new.traffic.deltaSinceLastSample {
             sessionTraffic = sessionTraffic + delta

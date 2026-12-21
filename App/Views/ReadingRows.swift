@@ -1,13 +1,17 @@
 import SwiftUI
 
-/// 六个读数行：电量、处理器、内存、存储、温度、已开机。
+/// 读数行：流量、电量、处理器、内存、存储、温度、已开机。
 struct ReadingList: View {
     var snapshot: SystemSnapshot
     var verdict: Verdict
     var hasBaseline: Bool
+    var plan: PlanUsage?
+    var openPlan: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 14) {
+            // 流量紧挨着上面的连接一行：都是网络的事。
+            PlanRow(usage: plan, tint: tint(.dataPlan), open: openPlan)
             battery
             cpu
             memory
@@ -172,12 +176,17 @@ struct RatioBar: View {
 /// 「82%」：数字用压缩体，百分号小一号。
 struct PercentText: View {
     var fraction: Double?
+    /// 流量会超额：这时要看得出超了多少（104%），不能压到 100%。别的读数照旧不超过 100%。
+    var allowsOver = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .title) private var size: CGFloat = 32
 
     var body: some View {
-        let number = fraction.map { Format.percent($0).dropLast() }.map(String.init)
+        let number = fraction.map { value -> String in
+            if allowsOver, value.isFinite, value > 1 { return String(Int((min(value, 9.99) * 100).rounded())) }
+            return String(Format.percent(value).dropLast())
+        }
         HStack(alignment: .firstTextBaseline, spacing: 1) {
             Text(number ?? "—")
                 .font(Typeface.numeral(min(size, 46)))

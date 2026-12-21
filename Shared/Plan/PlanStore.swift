@@ -26,6 +26,9 @@ final class PlanStore: Sendable {
         return base.appendingPathComponent("Plan", isDirectory: true)
     }
 
+    static let settingsFileName = "settings.json"
+    static let ledgerFileName = "ledger.json"
+
     let directory: URL
 
     init(directory: URL) {
@@ -33,19 +36,19 @@ final class PlanStore: Sendable {
     }
 
     func loadSettings() -> PlanSettings {
-        load(PlanSettings.self, from: "settings.json") ?? PlanSettings()
+        load(PlanSettings.self, from: Self.settingsFileName) ?? PlanSettings()
     }
 
     func saveSettings(_ settings: PlanSettings) {
-        save(settings, to: "settings.json")
+        save(settings, to: Self.settingsFileName)
     }
 
     func loadLedger() -> PlanLedger {
-        load(PlanLedger.self, from: "ledger.json") ?? PlanLedger()
+        load(PlanLedger.self, from: Self.ledgerFileName) ?? PlanLedger()
     }
 
     func saveLedger(_ ledger: PlanLedger) {
-        save(ledger, to: "ledger.json")
+        save(ledger, to: Self.ledgerFileName)
     }
 
     /// 文件不存在或读不懂都返回 nil：宁可从头记，也不能因为一个坏文件起不来。

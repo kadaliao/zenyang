@@ -4,12 +4,19 @@ import SwiftUI
 struct DetailSection: View {
     var snapshot: SystemSnapshot
     var sessionTraffic: ByteCounts
+    var simNames: [String: String] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             group("网络") {
                 DetailRow(key: "IPv4") { AddressText(address: snapshot.network.ipv4Address) }
                 DetailRow(key: "IPv6") { AddressText(address: snapshot.network.ipv6Address) }
+                if let mode = snapshot.network.fiveGMode {
+                    DetailRow(key: "5G 组网", value: mode.detailWord)
+                }
+                if let card = snapshot.network.dataCardDetail(names: simNames) {
+                    DetailRow(key: "上网用的卡", value: card)
+                }
                 DetailRow(key: "VPN", value: snapshot.network.isVPNActive.onOffWord)
                 DetailRow(key: "低数据模式", value: snapshot.network.isConstrained.onOffWord)
                 DetailRow(key: "本次已用") { TrafficPair(bytes: sessionTraffic) }

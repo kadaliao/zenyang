@@ -2,29 +2,38 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// 小组件的一条记录：某一刻测得的快照，加上据此得出的结论。
+/// 小组件的一条记录：某一刻测得的快照、本期套餐用量，加上据此得出的结论。
 struct SnapshotEntry: TimelineEntry {
     let date: Date
     let snapshot: SystemSnapshot
+    /// 本期套餐用量。没设置套餐时为 nil。
+    let plan: PlanUsage?
     let verdict: Verdict
 
-    /// 现场测一秒，得到带网速的读数。
+    /// 现场测一秒，得到带网速的读数；顺带记一笔流量账。
     static func measureNow() async -> SnapshotEntry {
-        // 每次新建采样器：两个小组件可能同时刷新，共用一个采样器时
+        // 每次新建采样器：几个小组件可能同时刷新，共用一个采样器时
         // 两边的 sample() 会交错，其中一边的间隔会短到几毫秒，网速和 CPU 都失真。
         let snapshot = await LiveSystemSampler().measure(over: .seconds(1))
-        return SnapshotEntry(date: .now, snapshot: snapshot, verdict: HealthAssessor.assess(snapshot))
+        // 小组件刷新是系统定期给的、少有的后台运行机会，借它记账，账才记得勤。
+        let plan = PlanTracker.shared.refresh()
+        LatestSpeed.record(snapshot)
+        return SnapshotEntry(
+            date: .now, snapshot: snapshot, plan: plan,
+            verdict: HealthAssessor.assess(snapshot, plan: plan)
+        )
     }
 
-    /// 占位、小组件库预览用的固定数据，不碰系统接口。
+    /// 占位、小组件库预览用的固定数据，不碰系统接口和存储。
     static let preview = SnapshotEntry(
         date: SystemSnapshot.preview.date,
         snapshot: .preview,
+        plan: .preview,
         verdict: Verdict(level: .good, headline: "挺好", remarks: [])
     )
 }
 
-/// 两个小组件共用的时间线：每次刷新现场测一秒，只给一条记录，15 分钟后再要。
+/// 三个小组件共用的时间线：每次刷新现场测一秒、记一笔账，只给一条记录，15 分钟后再要。
 struct SnapshotProvider: TimelineProvider {
     func placeholder(in context: Context) -> SnapshotEntry { .preview }
 
@@ -72,6 +81,7 @@ extension SnapshotEntry {
         return SnapshotEntry(
             date: snapshot.date,
             snapshot: snapshot,
+            plan: .preview,
             verdict: Verdict(level: .warning, headline: "不太好", remarks: [
                 Remark(subject: .network, level: .warning, text: "没有网络"),
                 Remark(subject: .battery, level: .warning, text: "电量只剩 8%"),
@@ -92,6 +102,7 @@ extension SnapshotEntry {
         return SnapshotEntry(
             date: snapshot.date,
             snapshot: snapshot,
+            plan: .preview,
             verdict: Verdict(level: .attention, headline: "还行", remarks: [
                 Remark(subject: .battery, level: .attention, text: "电量只剩 15%"),
                 Remark(subject: .storage, level: .attention, text: "存储空间不多了"),

@@ -107,9 +107,12 @@ final class LiveSystemSampler: SystemSampling, @unchecked Sendable {
         let addresses = connection.kind == .none ? nil : outgoing.flatMap { scan.addresses[$0] }
 
         var radioTechnology: String?
+        var cellular: CellularStatus?
         if connection.kind == .cellular {
             if state.radio == nil { state.radio = RadioReader() }
-            radioTechnology = state.radio?.currentGeneration()
+            let reading = state.radio?.current()
+            radioTechnology = reading?.generation
+            cellular = reading?.cellular
         }
 
         return NetworkStatus(
@@ -119,7 +122,8 @@ final class LiveSystemSampler: SystemSampling, @unchecked Sendable {
             ipv6Address: addresses.flatMap { AddressPicker.preferredIPv6($0.ipv6) },
             isExpensive: connection.isExpensive,
             isConstrained: connection.isConstrained,
-            isVPNActive: isVPNActive
+            isVPNActive: isVPNActive,
+            cellular: cellular
         )
     }
 

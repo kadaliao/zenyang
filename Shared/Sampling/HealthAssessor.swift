@@ -6,7 +6,7 @@ enum HealthAssessor {
     static let criticalStorageBytes: UInt64 = 2_000_000_000
 
     /// 同级说法的先后。
-    private static let subjectOrder: [Remark.Subject] = [.network, .battery, .thermal, .storage, .memory, .cpu]
+    private static let subjectOrder: [Remark.Subject] = [.network, .battery, .thermal, .storage, .dataPlan, .memory, .cpu]
 
     static func assess(_ snapshot: SystemSnapshot) -> Verdict {
         assess(snapshot, plan: nil)
@@ -19,6 +19,7 @@ enum HealthAssessor {
         if let remark = batteryRemark(snapshot.battery) { remarks.append(remark) }
         if let remark = thermalRemark(snapshot.device.thermal) { remarks.append(remark) }
         if let remark = storageRemark(snapshot.storage) { remarks.append(remark) }
+        if let plan, let remark = planRemark(plan) { remarks.append(remark) }
 
         remarks.sort { lhs, rhs in
             if lhs.level != rhs.level { return lhs.level > rhs.level }
@@ -53,6 +54,18 @@ enum HealthAssessor {
         let text = "电量只剩 \(percent)%"
         if percent < 10 { return Remark(subject: .battery, level: .warning, text: text) }
         if percent < 20 { return Remark(subject: .battery, level: .attention, text: text) }
+        return nil
+    }
+
+    /// 和电量一样按界面上显示的整数百分比判断：显示 100% 就说用完了，免得「已用 100%」旁边却没有提醒。
+    /// 额度为 0 是没填好的套餐，不下结论。
+    private static func planRemark(_ plan: PlanUsage) -> Remark? {
+        guard plan.quota > 0 else { return nil }
+        let fraction = plan.usedFraction
+        guard fraction.isFinite else { return nil }
+        let usedPercent = Int((max(0, fraction) * 100).rounded())
+        if usedPercent >= 100 { return Remark(subject: .dataPlan, level: .warning, text: "流量用完了") }
+        if usedPercent >= 90 { return Remark(subject: .dataPlan, level: .attention, text: "流量只剩 \(100 - usedPercent)%") }
         return nil
     }
 

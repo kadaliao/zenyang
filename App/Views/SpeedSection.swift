@@ -63,18 +63,20 @@ struct SpeedReadout: View {
 /// 连接类型在左，本机地址在右。
 struct ConnectionLine: View {
     var network: NetworkStatus
+    /// 双卡时上网用的那张卡的名字。
+    var cardName: String?
     var tint: Color?
 
     var body: some View {
         // 字号很大时地址挪到第二行，别把「Wi-Fi」挤成两半。
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                kind
+                kind(fixed: true)
                 Spacer(minLength: 12)
                 address
             }
             VStack(alignment: .leading, spacing: 2) {
-                kind
+                kind(fixed: false)
                 address
             }
         }
@@ -82,18 +84,25 @@ struct ConnectionLine: View {
         .accessibilityLabel(accessibilityText)
     }
 
-    private var kind: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+    /// `fixed` 为 false 时是退到两行的排法：说明太长就截掉尾巴，不能把整行撑出屏幕。
+    @ViewBuilder private func kind(fixed: Bool) -> some View {
+        let row = HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(network.kindName)
                 .font(.system(.body, weight: .medium))
                 .foregroundStyle(tint ?? Palette.ink)
-            if network.isVPNActive {
-                Text("经 VPN")
+                .fixedSize()
+            ForEach(notes, id: \.self) { note in
+                Text(note)
                     .font(.footnote)
                     .foregroundStyle(Palette.inkSecondary)
+                    .lineLimit(1)
             }
         }
-        .fixedSize()
+        if fixed {
+            row.fixedSize()
+        } else {
+            row
+        }
     }
 
     @ViewBuilder private var address: some View {
@@ -110,8 +119,19 @@ struct ConnectionLine: View {
         }
     }
 
+    /// 跟在连接类型后面的次要说明：组网方式、卡名、VPN。
+    private var notes: [String] {
+        var notes: [String] = []
+        if let mode = network.fiveGMode { notes.append(mode.word) }
+        if let cardName { notes.append(cardName) }
+        if network.isVPNActive { notes.append("经 VPN") }
+        return notes
+    }
+
     private var accessibilityText: String {
         var parts = ["连接", network.kindName]
+        if let mode = network.fiveGMode { parts.append(mode.word) }
+        if let cardName { parts.append("上网用的是\(cardName)") }
         if network.isVPNActive { parts.append("经 VPN") }
         if let address = network.ipv4Address ?? network.ipv6Address { parts.append("本机地址 \(address)") }
         return parts.joined(separator: "，")

@@ -132,10 +132,50 @@ enum RadioTechnologyMap {
 
     /// 双卡时优先取当前数据卡的制式。
     static func generation(technologies: [String: String], dataService: String?) -> String? {
-        if let dataService, let technology = technologies[dataService], let generation = generation(for: technology) {
-            return generation
+        currentTechnology(technologies: technologies, dataService: dataService).flatMap(generation(for:))
+    }
+
+    /// 决定「当前制式」用的是哪一张卡的那个 CTRadioAccessTechnology* 值：
+    /// 当前数据卡的值认得出就用它，否则按服务标识排序取第一个认得出的。
+    static func currentTechnology(technologies: [String: String], dataService: String?) -> String? {
+        if let dataService, let technology = technologies[dataService], generation(for: technology) != nil {
+            return technology
         }
-        return technologies.keys.sorted().lazy.compactMap { technologies[$0].flatMap(generation(for:)) }.first
+        return technologies.keys.sorted().lazy.compactMap { key in
+            technologies[key].flatMap { generation(for: $0) != nil ? $0 : nil }
+        }.first
+    }
+
+    /// NR 是独立组网，NRNSA 是非独立组网。别的制式返回 nil。
+    static func fiveGMode(for technology: String) -> FiveGMode? {
+        let key = technology.hasPrefix(prefix) ? String(technology.dropFirst(prefix.count)) : technology
+        switch key {
+        case "NR": return .standalone
+        case "NRNSA": return .nonStandalone
+        default: return nil
+        }
+    }
+}
+
+enum CellularDetails {
+    /// 由 `serviceCurrentRadioAccessTechnology`（服务标识 → 制式）和 `dataServiceIdentifier` 拼出蜂窝细节。
+    /// 卡的编号是服务标识排序后的位置，从 1 开始。一个服务都没有时返回 nil。
+    static func status(technologies: [String: String], dataService: String?) -> CellularStatus? {
+        guard !technologies.isEmpty else { return nil }
+        let services = technologies.keys.sorted()
+        let technology = RadioTechnologyMap.currentTechnology(technologies: technologies, dataService: dataService)
+        // 系统没给数据卡、又只有一张卡时，上网用的就是这张。
+        let dataServiceID = dataService ?? (services.count == 1 ? services[0] : nil)
+        var index: Int?
+        if services.count > 1, let dataService, let position = services.firstIndex(of: dataService) {
+            index = position + 1
+        }
+        return CellularStatus(
+            fiveGMode: technology.flatMap(RadioTechnologyMap.fiveGMode(for:)),
+            serviceCount: services.count,
+            dataServiceIndex: index,
+            dataServiceID: dataServiceID
+        )
     }
 }
 
@@ -143,9 +183,21 @@ enum RadioTechnologyMap {
 final class RadioReader {
     private let info = CTTelephonyNetworkInfo()
 
-    func currentGeneration() -> String? {
-        guard let technologies = info.serviceCurrentRadioAccessTechnology, !technologies.isEmpty else { return nil }
-        return RadioTechnologyMap.generation(technologies: technologies, dataService: info.dataServiceIdentifier)
+    struct Reading {
+        var generation: String?
+        var cellular: CellularStatus?
+    }
+
+    /// 两项从同一次读到的数据算出来，免得制式和组网方式对不上。
+    func current() -> Reading {
+        guard let technologies = info.serviceCurrentRadioAccessTechnology, !technologies.isEmpty else {
+            return Reading(generation: nil, cellular: nil)
+        }
+        let dataService = info.dataServiceIdentifier
+        return Reading(
+            generation: RadioTechnologyMap.generation(technologies: technologies, dataService: dataService),
+            cellular: CellularDetails.status(technologies: technologies, dataService: dataService)
+        )
     }
 }
 

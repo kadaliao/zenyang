@@ -97,3 +97,80 @@ extension Format {
         return (nice * pow(1024, Double(index)), "\(Int(nice)) \(units[index])")
     }
 }
+
+extension FiveGMode {
+    /// 连接那一行用的短说法。
+    var word: String {
+        switch self {
+        case .standalone: "独立组网"
+        case .nonStandalone: "非独立组网"
+        }
+    }
+
+    /// 明细里用的完整说法，带上大家常说的缩写。
+    var detailWord: String {
+        switch self {
+        case .standalone: "独立组网（SA）"
+        case .nonStandalone: "非独立组网（NSA）"
+        }
+    }
+}
+
+extension CellularStatus {
+    /// 上网用的这张卡叫什么：用户起的名字，没起就叫「卡 2」。单卡时为 nil，不必提。
+    func dataCardName(names: [String: String]) -> String? {
+        guard serviceCount > 1, let index = dataServiceIndex else { return nil }
+        if let id = dataServiceID, let name = names[id], !name.isEmpty { return name }
+        return "卡 \(index)"
+    }
+}
+
+extension NetworkStatus {
+    /// 蜂窝时才有的细节，只在读得到时给。
+    var fiveGMode: FiveGMode? { kind == .cellular ? cellular?.fiveGMode : nil }
+
+    func dataCardName(names: [String: String]) -> String? {
+        guard kind == .cellular else { return nil }
+        return cellular?.dataCardName(names: names)
+    }
+
+    /// 明细里的写法：起了名字时带上编号，「工作卡（卡 2）」。
+    func dataCardDetail(names: [String: String]) -> String? {
+        guard let name = dataCardName(names: names), let index = cellular?.dataServiceIndex else { return nil }
+        let plain = "卡 \(index)"
+        return name == plain ? plain : "\(name)（\(plain)）"
+    }
+}
+
+extension Format {
+    static let bytesPerGB: Double = 1024 * 1024 * 1024
+
+    /// 套餐用的 GB 数，最多两位小数：「30」「2.5」。用来回填输入框。
+    static func gigabytesInput(_ bytes: UInt64) -> String {
+        trimmed(String(format: "%.2f", Double(bytes) / bytesPerGB))
+    }
+
+    /// 「12月10日」。不跟系统语言走：界面只有中文。
+    static func monthDay(_ date: Date, calendar: Calendar = .current) -> String {
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        return "\(parts.month ?? 0)月\(parts.day ?? 0)日"
+    }
+}
+
+extension PlanUsage {
+    /// 本期最后一天。`cycleEnd` 是下一期的 0 点，往前退一秒就落在最后一天。
+    var lastDay: Date { cycleEnd.addingTimeInterval(-1) }
+
+    /// 超出额度多少。
+    var overage: UInt64 { used > quota ? used - quota : 0 }
+
+    /// 主界面「流量」一行的状态词。
+    var statusWord: String {
+        if isOver {
+            return overage > 0 ? "超出 \(Format.bytes(overage).joined)" : "用完了"
+        }
+        let left = Format.bytes(remaining).joined
+        // 前面有一段没记到：已用偏少，剩的只会更少。
+        return isPartial ? "没记全，剩不到 \(left)" : "剩 \(left)"
+    }
+}
