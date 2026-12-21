@@ -9,6 +9,11 @@ enum HealthAssessor {
     private static let subjectOrder: [Remark.Subject] = [.network, .battery, .thermal, .storage, .memory, .cpu]
 
     static func assess(_ snapshot: SystemSnapshot) -> Verdict {
+        assess(snapshot, plan: nil)
+    }
+
+    /// 带上本期套餐用量一起判断。`plan` 为 nil 表示没设置套餐。
+    static func assess(_ snapshot: SystemSnapshot, plan: PlanUsage?) -> Verdict {
         var remarks: [Remark] = []
         if let remark = networkRemark(snapshot.network) { remarks.append(remark) }
         if let remark = batteryRemark(snapshot.battery) { remarks.append(remark) }

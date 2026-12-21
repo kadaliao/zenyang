@@ -28,7 +28,7 @@ enum InterfaceCategory: Sendable, Equatable {
 
 // MARK: - 计数器与速率（纯函数）
 
-enum CounterWidth: Sendable, Equatable {
+enum CounterWidth: String, Sendable, Equatable, Codable {
     /// getifaddrs 的 if_data，每 4 GB 回绕一次。
     case bits32
     /// sysctl 的 ifmibdata 里的 if_data64。
@@ -43,7 +43,7 @@ struct InterfaceCounter: Sendable, Equatable {
 }
 
 /// 采样器为每个接口记住的上一次读数。
-struct CounterTrack: Sendable, Equatable {
+struct CounterTrack: Sendable, Equatable, Codable {
     var width: CounterWidth
     /// 上一次的原始读数。
     var raw: ByteCounts

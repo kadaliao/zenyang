@@ -27,6 +27,13 @@ targets:
         type: syncedFolder
       - path: Shared
         type: syncedFolder
+      - path: Intents
+        type: syncedFolder
+    # App Group：套餐设置和流量账本放在这里，App、小组件、快捷指令共用。
+    entitlements:
+      path: Config/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.kadaliao.zenyang]
     info:
       path: Config/App-Info.plist
       properties:
@@ -54,6 +61,12 @@ targets:
         type: syncedFolder
       - path: Shared
         type: syncedFolder
+      - path: Intents
+        type: syncedFolder
+    entitlements:
+      path: Config/Widget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.kadaliao.zenyang]
     info:
       path: Config/Widget-Info.plist
       properties:

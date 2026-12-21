@@ -41,6 +41,15 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		22E85708EC74FBD5B6C7E046 /* Intents */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
+			path = Intents;
+			sourceTree = "<group>";
+		};
 		371C34F8673B61071DF5BDBE /* Widget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			explicitFileTypes = {
@@ -94,6 +103,7 @@
 			isa = PBXGroup;
 			children = (
 				51783A6B21BA4D1D902F55B7 /* App */,
+				22E85708EC74FBD5B6C7E046 /* Intents */,
 				4ECED6EEBEC5489E3C12EB70 /* Shared */,
 				9130EFEC9577A9E35D399EC3 /* Tests */,
 				371C34F8673B61071DF5BDBE /* Widget */,
@@ -119,6 +129,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				51783A6B21BA4D1D902F55B7 /* App */,
+				22E85708EC74FBD5B6C7E046 /* Intents */,
 				4ECED6EEBEC5489E3C12EB70 /* Shared */,
 			);
 			name = Zenyang;
@@ -162,6 +173,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				22E85708EC74FBD5B6C7E046 /* Intents */,
 				4ECED6EEBEC5489E3C12EB70 /* Shared */,
 				371C34F8673B61071DF5BDBE /* Widget */,
 			);
@@ -355,6 +367,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = Config/Widget.entitlements;
 				INFOPLIST_FILE = "Config/Widget-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -373,6 +386,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = "Config/App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -458,6 +472,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = "Config/App-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -475,6 +490,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_ENTITLEMENTS = Config/Widget.entitlements;
 				INFOPLIST_FILE = "Config/Widget-Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

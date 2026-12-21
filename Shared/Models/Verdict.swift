@@ -20,6 +20,8 @@ struct Remark: Sendable, Equatable, Identifiable {
         case battery
         case thermal
         case storage
+        /// 本期套餐流量。
+        case dataPlan
         case memory
         case cpu
     }

@@ -38,10 +38,31 @@ struct NetworkStatus: Sendable, Equatable {
     /// 低数据模式。
     var isConstrained: Bool
     var isVPNActive: Bool
+    /// 蜂窝网络的细节。不是蜂窝或读不到时为 nil。
+    var cellular: CellularStatus? = nil
+}
+
+/// 5G 的组网方式。
+enum FiveGMode: String, Sendable, Equatable {
+    /// 独立组网（SA）。
+    case standalone
+    /// 非独立组网（NSA）：信令还走 4G。
+    case nonStandalone
+}
+
+struct CellularStatus: Sendable, Equatable {
+    /// 当前是 5G 时的组网方式。不是 5G 或分不出来时为 nil。
+    var fiveGMode: FiveGMode?
+    /// 有几张卡在服务：单卡 1，双卡 2。
+    var serviceCount: Int
+    /// 当前上网用的是第几张卡，从 1 开始（按系统给的服务标识排序）。只有一张卡或读不到时为 nil。
+    var dataServiceIndex: Int?
+    /// 当前数据卡的服务标识，系统给的不透明字符串。用来对上用户给卡起的名字（`PlanSettings.simNames`）。
+    var dataServiceID: String?
 }
 
 /// 一对收、发字节数。
-struct ByteCounts: Sendable, Equatable {
+struct ByteCounts: Sendable, Equatable, Codable {
     var received: UInt64
     var sent: UInt64
 
