@@ -364,6 +364,6 @@ xcodebuild -project Zenyang.xcodeproj -scheme ZenyangTests -destination 'platfor
 
 `scripts/testflight.sh` 打正式包，加 `--upload` 才上传。每次上传前把 `project.yml` 的 `CURRENT_PROJECT_VERSION` 加 1，再跑 `xcodegen generate`。密钥在 `~/.appstoreconnect/notary.env`，不进仓库。App Group 和 App 记录只能在苹果网页上建，接口做不了。两样都已建好（2026-12-22）。商店里「怎样」这个名字被占用，App 记录叫「怎样 Zenyang」，桌面图标下仍是「怎样」。
 
-内部测试组叫「自己人」，处理完的新构建会自动发给组里的人，不用苹果审核；只能加开发者团队里的成员。
+内部测试组叫「自己人」，处理完的新构建会自动发给组里的人，不用苹果审核；只能加开发者团队里的成员，而且对方要有这个 App 的访问权限，否则接口报「Tester(s) cannot be assigned」。
 
 工程只支持 iPhone，`TARGETED_DEVICE_FAMILY` 要写在每个目标里，写在项目级会被 XcodeGen 的默认值 `1,2` 盖掉；包里带上 iPad 又只允许竖屏，苹果会拒收。
