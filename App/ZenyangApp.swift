@@ -33,11 +33,13 @@ struct ZenyangApp: App {
             case .active:
                 monitor.start()
                 exits.start()
+                // App 在前台时刷新小组件不占每天的额度。
+                WidgetCenter.shared.reloadTimelines(ofKind: WidgetKind.netSpeed)
             case .background:
                 monitor.stop()
                 exits.stop()
                 // 先记一笔账，再让小组件重测：它们读的是同一本账。
-                // 小组件平时十几分钟才刷新一次，用户刚看过 App，趁机让它跟上。
+                // 小组件平时隔好一阵才刷新一次，用户刚看过 App，趁机让它跟上。
                 Task {
                     await monitor.refreshPlan()
                     WidgetCenter.shared.reloadAllTimelines()

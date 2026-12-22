@@ -4,11 +4,11 @@ import WidgetKit
 /// 「网速」小组件：主屏小号，锁屏矩形、圆形、单行。
 struct NetSpeedWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "zenyang.netspeed", provider: SnapshotProvider()) { entry in
+        StaticConfiguration(kind: WidgetKind.netSpeed, provider: SnapshotProvider(interval: 5 * 60)) { entry in
             NetSpeedView(entry: entry)
         }
         .configurationDisplayName("网速")
-        .description("看一眼现在的下载和上传速度，连的是哪种网络。系统大约一刻钟更新一次，点刷新可以马上重测。")
+        .description("看一眼现在的下载和上传速度，连的是哪种网络。会自动更新，多久一次由系统决定，点刷新可以马上重测。")
         .supportedFamilies([.systemSmall, .accessoryRectangular, .accessoryCircular, .accessoryInline])
     }
 }

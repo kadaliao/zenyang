@@ -33,8 +33,11 @@ struct SnapshotEntry: TimelineEntry {
     )
 }
 
-/// 三个小组件共用的时间线：每次刷新现场测一秒、记一笔账，只给一条记录，15 分钟后再要。
+/// 三个小组件共用的时间线：每次刷新现场测一秒、记一笔账，只给一条记录，过 `interval` 再要。
 struct SnapshotProvider: TimelineProvider {
+    /// 希望多久刷新一次。只是申请：系统按每天 40～70 次的额度放行，5 分钟是文档建议的下限。
+    var interval: TimeInterval = 15 * 60
+
     func placeholder(in context: Context) -> SnapshotEntry { .preview }
 
     func getSnapshot(in context: Context, completion: @escaping @Sendable (SnapshotEntry) -> Void) {
@@ -48,7 +51,7 @@ struct SnapshotProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<SnapshotEntry>) -> Void) {
         Task {
             let entry = await SnapshotEntry.measureNow()
-            completion(Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(15 * 60))))
+            completion(Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(interval))))
         }
     }
 }

@@ -1,6 +1,11 @@
 import Foundation
 import WidgetKit
 
+/// App 要单独刷新的小组件的 kind。
+enum WidgetKind {
+    static let netSpeed = "zenyang.netspeed"
+}
+
 /// 控制中心控件的 kind。小组件扩展里定义控件，App 和动作里要按它刷新控件，所以放在两边都编译的目录。
 enum ControlKind {
     static let netSpeed = "zenyang.control.netspeed"
