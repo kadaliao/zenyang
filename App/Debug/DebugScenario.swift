@@ -213,6 +213,21 @@ private final class ScenarioPlanSource: PlanSource {
     }
 }
 
+/// 假的出口，地址用文档专用网段。没有网络的场景里全都连不上。
+struct ScenarioExitChecker: ExitChecking {
+    let scenario: DebugScenario
+
+    func check(_ route: ExitRoute) async -> ExitResult {
+        if scenario == .noNetwork { return .failed(at: .now) }
+        let reading = switch route {
+        case .claude: ExitReading(ip: "203.0.113.24", countryCode: "US", region: "加利福尼亚州", city: "圣何塞", network: "Example Hosting", checkedAt: .now)
+        case .abroad: ExitReading(ip: "2001:db8:85a3:8d3:1319:8a2e:370:7348", countryCode: "JP", region: "东京都", city: "东京", network: "Example Transit", checkedAt: .now)
+        case .domestic: ExitReading(ip: "198.51.100.7", countryCode: "CN", region: "北京", city: "北京", network: "电信", checkedAt: .now)
+        }
+        return .found(reading)
+    }
+}
+
 private struct ScenarioSampler: SystemSampling {
     let scenario: DebugScenario
 

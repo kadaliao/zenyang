@@ -18,6 +18,7 @@
 | 连接 | Wi-Fi / 蜂窝（带 5G、4G 等制式）/ 有线 / 无网络，本机 IPv4、IPv6，VPN 是否开着，低数据模式 |
 | 流量 | 本次打开以来用了多少；开机以来 Wi-Fi、蜂窝各用了多少 |
 | 套餐流量 | 填了额度和结算日之后：这一期蜂窝流量用了多少、还剩多少、今天用了多少（第 9 节） |
+| 网络出口 | 访问 claude.ai 时对方看到的 IP、国家、省市；另外两路（其他国外网站、国内网站）作对照（第 10 节） |
 | 电量 | 百分比，充电状态，低电量模式 |
 | 处理器 | 整机占用，核心数 |
 | 内存 | 已用 / 总量 |
@@ -25,7 +26,7 @@
 | 温度 | 系统的四级热状态：正常、偏热、很热、过热 |
 | 设备 | 型号、系统版本、已开机多久 |
 
-不做的事（iOS 没有公开接口，或者要额外权限，第一版不碰）：Wi-Fi 名称、信号强度、电池健康度和循环次数、公网 IP、主动测速、灵动岛实时活动。
+不做的事（iOS 没有公开接口，或者要额外权限，第一版不碰）：Wi-Fi 名称、信号强度、电池健康度和循环次数、主动测速、灵动岛实时活动。
 
 ## 2. 主界面
 
@@ -120,6 +121,7 @@ iOS 的小组件不能每秒刷新，系统大约十几分钟才给一次机会�
 | | | 锁屏单行 | `↓ 12.4 MB/s ↑ 320 KB/s` |
 | 状态总览 | `zenyang.overview` | 中号 | 左：结论词（挺好 / 还行 / 不太好）、下行、上行、连接类型、时间、刷新按钮；右：电量、处理器、内存、存储四行，每行名称 + 百分比 + 比例条 |
 | 流量 | `zenyang.dataplan` | 小号、锁屏矩形、锁屏圆形 | 本期套餐流量，见 9.1 |
+| 出口 | `zenyang.exit` | 小号、锁屏矩形 | claude.ai 看到的国家、省市和 IP，查询时间。有自己的时间线，不测网速、不记账 |
 
 ```
 小号                          中号
@@ -195,13 +197,14 @@ Shared/                  App、小组件、测试共用的代码（三个目标�
   Format/                数值格式
   Theme/                 配色、字体
   Sampling/              采样协议、假采样器、真采样器、结论规则
+  Exit/                  网络出口：数据类型、解析、真的去查的 ExitChecker
   Plan/                  套餐流量：数据类型、存取、记账和算用量的规则
 Intents/                 快捷指令动作、控件用的动作（App 和小组件两个目标都编译）
 App/                     主程序
   Shortcuts/             AppShortcutsProvider（只能放在主程序这个目标里）
-Widget/                  小组件扩展：三个小组件、两个控制中心控件
+Widget/                  小组件扩展：四个小组件、两个控制中心控件
 Tests/                   单元测试（Swift Testing，不挂宿主 App，只测 Shared）
-scripts/                 辅助脚本（生成图标等）
+scripts/                 辅助脚本（生成图标、打包上传 TestFlight、调 App Store Connect 接口）
 ```
 
 - Swift 6 语言模式，完整并发检查。不要为了过编译到处加 `@unchecked Sendable` 或 `nonisolated(unsafe)`；确实要用时写明原因。
@@ -333,3 +336,30 @@ xcodebuild -project Zenyang.xcodeproj -scheme ZenyangTests -destination 'platfor
 - 双卡时知道上网用的是哪张卡：`serviceCurrentRadioAccessTechnology` 的键排序后编号（卡 1、卡 2），`dataServiceIdentifier` 落在第几个就是第几张。运营商名称 iOS 不给，卡的名字由用户自己起（`PlanSettings.simNames`，在套餐页里填），没起名字就叫「卡 1」「卡 2」。
 - 和原来一样，只在连接类型是蜂窝时才读 CoreTelephony。结果放在 `NetworkStatus.cellular`（`CellularStatus`）。
 - 显示：连接那一行在「蜂窝 5G」后面用次要文字带上组网方式和卡名；明细的「网络」一组加「5G 组网」「上网用的卡」两行，只在有值时出现。小组件里的连接类型不变。
+
+## 10. 网络出口
+
+要回答的是：访问 claude.ai 时，那边看到的是哪个 IP、在哪个国家和地区。
+
+对方看到的地址只有对方知道，本机推断不出来，所以真的发请求。用户选的是每次自动查，代价也说清楚：**代理没开或分流走错时，这个请求会带着真实地址到达 claude.ai**。
+
+| 路 | 问谁 | 拿到什么 |
+| --- | --- | --- |
+| claude.ai | `https://claude.ai/cdn-cgi/trace` | IP、国家代码 |
+| 其他国外网站 | `https://www.cloudflare.com/cdn-cgi/trace` | IP、国家代码 |
+| 国内网站 | `https://myip.ipip.net/json` | IP、国家、省、市、运营商 |
+
+- 分三路是因为分流代理会让不同网站走不同出口：实测同一台机器上 claude.ai 和 cloudflare.com 的 IP 就不一样。不能拿别的网站的结果冒充 claude.ai 的。
+- 国家以 Cloudflare 的 `loc` 为准（claude.ai 用的就是它）。省市和所属网络拿 IP 去 `https://ipwho.is` 查，按 IP 缓存 7 天；它和 `loc` 的国家对不上时，不显示它给的省市。
+- 每次查都新建 `URLSession`：切了节点以后旧连接还走原来的出口。不带 Cookie、缓存和凭据。
+- `trace` 的返回要核对 `h` 是不是要问的域名，避免把 Wi-Fi 登录页当成结果。
+- 什么时候查：打开 App、换网络或开关 VPN 之后 1 秒、前台时每分钟、点那一行、小组件刷新。切代理节点时本机收不到通知，所以要定时。
+- 查不到时写「连不上」，不影响最上面的结论。
+- 测的是「怎样」自己的请求。代理按应用分流，或 Safari 开了 iCloud 专用代理时，别的应用的出口可能不同。
+- 调试场景用文档专用网段的假地址，不联网。
+
+没在真机上验证：国行 iPhone 首次联网会弹「无线数据」授权，允许之前会显示连不上；小组件进程里的请求是否也走代理。
+
+### 上传 TestFlight
+
+`scripts/testflight.sh` 打正式包，加 `--upload` 才上传。每次上传前把 `project.yml` 的 `CURRENT_PROJECT_VERSION` 加 1，再跑 `xcodegen generate`。密钥在 `~/.appstoreconnect/notary.env`，不进仓库。App Group 和 App 记录只能在苹果网页上建，接口做不了。

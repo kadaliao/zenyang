@@ -4,6 +4,7 @@ import WidgetKit
 @main
 struct ZenyangApp: App {
     @State private var monitor: SystemMonitor
+    @State private var exits: ExitMonitor
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -15,22 +16,26 @@ struct ZenyangApp: App {
                 planSource: scenario.planSource,
                 assess: { _, _ in verdict }
             ))
+            _exits = State(initialValue: ExitMonitor(checker: ScenarioExitChecker(scenario: scenario)))
             return
         }
         #endif
         _monitor = State(initialValue: SystemMonitor())
+        _exits = State(initialValue: ExitMonitor())
     }
 
     var body: some Scene {
         WindowGroup {
-            MainView(monitor: monitor)
+            MainView(monitor: monitor, exits: exits)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active:
                 monitor.start()
+                exits.start()
             case .background:
                 monitor.stop()
+                exits.stop()
                 // 先记一笔账，再让小组件重测：它们读的是同一本账。
                 // 小组件平时十几分钟才刷新一次，用户刚看过 App，趁机让它跟上。
                 Task {

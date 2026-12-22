@@ -3,6 +3,7 @@ import SwiftUI
 /// 单屏主界面：先回答「怎样」，再给数据。
 struct MainView: View {
     var monitor: SystemMonitor
+    var exits: ExitMonitor
 
     @State private var showsAbout = false
     @State private var showsPlan = false
@@ -50,6 +51,12 @@ struct MainView: View {
                 hairline
                     .padding(.top, 14)
 
+                ClaudeExitRow(result: exits.results[.claude], isChecking: exits.isChecking, recheck: exits.recheck)
+                    .padding(.horizontal, margin)
+                    .padding(.vertical, 12)
+
+                hairline
+
                 ReadingList(
                     snapshot: snapshot, verdict: verdict, hasBaseline: monitor.hasBaseline,
                     plan: monitor.planUsage, openPlan: { showsPlan = true }
@@ -58,6 +65,10 @@ struct MainView: View {
                     .padding(.top, 14)
 
                 hairline
+                    .padding(.top, 24)
+
+                ExitDetail(results: exits.results)
+                    .padding(.horizontal, margin)
                     .padding(.top, 24)
 
                 DetailSection(
@@ -74,6 +85,7 @@ struct MainView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .defaultScrollAnchor(Self.initialAnchor)
         .background(Palette.paper.ignoresSafeArea())
+        .onChange(of: snapshot.network.exitKey) { exits.networkChanged() }
         .sheet(isPresented: $showsAbout) {
             AboutSheet()
         }
@@ -143,6 +155,11 @@ struct MainView: View {
     }
 }
 
+private extension NetworkStatus {
+    /// 这几样变了，出口多半也变了。IPv6 临时地址会自己轮换，不算。
+    var exitKey: String { "\(kind)|\(ipv4Address ?? "")|\(isVPNActive)" }
+}
+
 #Preview {
-    MainView(monitor: SystemMonitor(sampler: PreviewSampler()))
+    MainView(monitor: SystemMonitor(sampler: PreviewSampler()), exits: ExitMonitor())
 }

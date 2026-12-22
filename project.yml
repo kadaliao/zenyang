@@ -16,7 +16,8 @@ settings:
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
-    DEVELOPMENT_TEAM: ""
+    # 真机签名用的开发者团队。换人接手时改成自己的。
+    DEVELOPMENT_TEAM: HMDAVG9B8J
 
 targets:
   Zenyang:
