@@ -98,9 +98,12 @@ struct PlanSheet: View {
                 .font(.subheadline)
                 .foregroundStyle(Palette.inkSecondary)
             #if targetEnvironment(simulator)
-            Text("模拟器上记的是 Wi-Fi 流量。")
-                .font(.footnote)
-                .foregroundStyle(Palette.inkSecondary)
+            // 截商店图时用 `-hideSimulatorNote YES` 收起：真机上没有这句。
+            if !UserDefaults.standard.bool(forKey: "hideSimulatorNote") {
+                Text("模拟器上记的是 Wi-Fi 流量。")
+                    .font(.footnote)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
             #endif
         }
     }

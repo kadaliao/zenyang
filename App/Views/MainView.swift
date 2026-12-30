@@ -143,6 +143,9 @@ struct MainView: View {
     private static var initialAnchor: UnitPoint? {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "scrollToBottom") { return .bottom }
+        // `-scrollTo 0.6` 停在中间某处，0 是顶、1 是底。截商店图用。
+        let position = UserDefaults.standard.double(forKey: "scrollTo")
+        if position > 0 { return UnitPoint(x: 0.5, y: position) }
         #endif
         return nil
     }

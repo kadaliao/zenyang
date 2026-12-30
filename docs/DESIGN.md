@@ -368,3 +368,11 @@ xcodebuild -project Zenyang.xcodeproj -scheme ZenyangTests -destination 'platfor
 内部测试组叫「自己人」，处理完的新构建会自动发给组里的人，不用苹果审核；只能加开发者团队里的成员，而且对方要有这个 App 的访问权限，否则接口报「Tester(s) cannot be assigned」。
 
 工程只支持 iPhone，`TARGETED_DEVICE_FAMILY` 要写在每个目标里，写在项目级会被 XcodeGen 的默认值 `1,2` 盖掉；包里带上 iPad 又只允许竖屏，苹果会拒收。
+
+### 上架 App Store
+
+- 文案、分级、审核说明在 `store/metadata.json`，截图在 `store/screenshots/`（1320×2868，不能带透明通道）。`scripts/store.py` 把它们填进版本草稿，可以重复运行，不会提交审核。审核联系人从同账号的 OpenTodo 抄，不进仓库。
+- 隐私政策和支持页在 `kadaliao/kadaliao.github.io` 的 `apps/zenyang/`。联网行为变了，要同时改隐私政策。
+- App Store Connect 里的隐私申报（「不收集数据」）只能在网页上填，接口做不了。
+- 免费；除中国大陆外全部上架，大陆要 ICP 备案号。审核通过后自动发布。
+- 截图用调试版加启动参数截：`-scenario planFresh`（等 60 秒曲线才满）、`-scrollTo 0.55`、`-showPlan YES -hideSimulatorNote YES`、深色下 `-scenario storageFull`。数字跳动的瞬间会糊，多截几张挑。
